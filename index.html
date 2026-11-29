@@ -40,6 +40,11 @@
   #back { position:absolute; top:max(12px, env(safe-area-inset-top)); left:12px; z-index:2; background:rgba(40,44,48,.85);
     color:#fff; border:1px solid #555; border-radius:22px; padding:10px 18px; font:600 15px system-ui,sans-serif; cursor:pointer; }
   #lb .t { position:absolute; bottom:14px; left:0; right:0; text-align:center; color:var(--mute); }
+  #lb .nav { position:absolute; top:50%; transform:translateY(-50%); z-index:2; background:rgba(20,22,24,.75);
+    color:#fff; border:1px solid #777; border-radius:50%; width:52px; height:52px; font:600 30px/1 system-ui,sans-serif;
+    cursor:pointer; opacity:.85; box-shadow:0 2px 10px rgba(0,0,0,.6); }
+  #lb .nav:hover { opacity:1; border-color:var(--acc); }
+  #prev { left:12px; } #next { right:12px; }
   #hint { position:fixed; bottom:10px; left:12px; z-index:900; color:var(--mute); font-size:12px;
     background:rgba(22,24,26,.8); padding:4px 8px; border-radius:6px; pointer-events:none; }
 </style>
@@ -60,8 +65,8 @@
   <span id="count"></span>
 </div>
 <div id="view"><div id="world"></div><div id="box"></div></div>
-<div id="hint">Arrastra fotos · rueda o dos dedos: zoom · arrastra el fondo: mover vista · Shift: seleccionar varias · doble clic o toque: ver grande · esquina: cambiar tamaño</div>
-<div id="lb"><button id="back">← Volver</button><img alt=""><div class="t"></div></div>
+<div id="hint">Arrastra fotos · rueda o dos dedos: zoom · arrastra el fondo: mover vista · Shift: seleccionar varias · doble clic o toque: ver grande (flechas ← →: cambiar de foto) · esquina: cambiar tamaño</div>
+<div id="lb"><button id="back">← Volver</button><button class="nav" id="prev" title="Anterior (←)">‹</button><img alt=""><button class="nav" id="next" title="Siguiente (→)">›</button><div class="t"></div></div>
 
 <script>
 const KEY = "vital-impacts-layout-v2";
@@ -209,13 +214,31 @@ view.addEventListener("wheel", e => {
   cam.x = mx - (mx - cam.x) * nk/cam.k; cam.y = my - (my - cam.y) * nk/cam.k; cam.k = nk; applyCam();
 }, {passive:false});
 
-let lbAt = 0;
+let lbAt = 0, lbOrder = [], lbIdx = 0;
+// orden de lectura del tablero: filas de arriba abajo, y en cada fila de izquierda a derecha
+function readingOrder(){
+  const ps = fotos.map(f => ({f:f.file, ...layout[f.file]})).sort((a,b) => a.y - b.y);
+  const rows = [];
+  ps.forEach(p => {
+    const r = rows[rows.length-1];
+    if (r && p.y < r.top + r.minH/2) { r.items.push(p); r.minH = Math.min(r.minH, p.h); }
+    else rows.push({top:p.y, minH:p.h, items:[p]});
+  });
+  return rows.flatMap(r => r.items.sort((a,b) => a.x - b.x).map(p => p.f));
+}
+function showLb(){
+  const f = lbOrder[lbIdx], name = (fotos.find(x => x.file === f) || {}).name || f;
+  lbImg.src = "fotos/" + encodeURIComponent(f); lbT.textContent = `${name} · ${lbIdx+1} / ${lbOrder.length}`;
+}
+function stepLb(d){ if (!lbOrder.length) return; lbIdx = (lbIdx + d + lbOrder.length) % lbOrder.length; showLb(); }
 function openLb(f){
   lbAt = Date.now();
-  lbImg.src = "fotos/" + encodeURIComponent(f); lbT.textContent = f; lb.classList.add("on");
+  lbOrder = readingOrder(); lbIdx = Math.max(0, lbOrder.indexOf(f)); showLb(); lb.classList.add("on");
   history.pushState({lb:1}, "");
   if (lb.requestFullscreen) lb.requestFullscreen().catch(() => {});   // pantalla completa real
 }
+document.getElementById("prev").addEventListener("click", e => { e.stopPropagation(); stepLb(-1); });
+document.getElementById("next").addEventListener("click", e => { e.stopPropagation(); stepLb(1); });
 function closeLb(){
   if (!lb.classList.contains("on")) return;
   lb.classList.remove("on");
@@ -231,7 +254,9 @@ addEventListener("popstate", () => {   // gesto/botón "atrás" del celular cier
 });
 // ESC en pantalla completa lo maneja el navegador: al salir, cerramos también el visor
 document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement) closeLb(); });
-addEventListener("keydown", e => { if (e.key === "Escape") { if (lb.classList.contains("on")) closeLb(); else { selSet.clear(); paintSel(); } } });
+addEventListener("keydown", e => {
+  if (lb.classList.contains("on") && (e.key === "ArrowRight" || e.key === "ArrowLeft")) { e.preventDefault(); stepLb(e.key === "ArrowRight" ? 1 : -1); return; }
+  if (e.key === "Escape") { if (lb.classList.contains("on")) closeLb(); else { selSet.clear(); paintSel(); } } });
 
 // --- botones ---
 function sorted(){
