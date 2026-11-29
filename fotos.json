@@ -1,5 +1,23 @@
 [
  {
+  "file": "005309_0175.mp4.00_00_25_3.Imagen_fija001.jpg",
+  "name": "005309_0175.mp4.00_00_25_3.Imagen fija001",
+  "w": 3000,
+  "h": 1688
+ },
+ {
+  "file": "20261123194816_IMAG0009.MP4.00_00_06_05.Imagen_fija001.jpg",
+  "name": "20261123194816_IMAG0009.MP4.00_00_06_05.Imagen fija001",
+  "w": 3000,
+  "h": 1688
+ },
+ {
+  "file": "20261127204634_IMAG0017.MP4.00_00_04_24.Imagen_fija001.jpg",
+  "name": "20261127204634_IMAG0017.MP4.00_00_04_24.Imagen fija001",
+  "w": 3000,
+  "h": 1688
+ },
+ {
   "file": "DJI_0018.jpg",
   "name": "DJI_0018",
   "w": 3000,
@@ -90,10 +108,40 @@
   "h": 2000
  },
  {
-  "file": "Puma_trapcam.jpg",
-  "name": "Puma trapcam",
-  "w": 1201,
-  "h": 651
+  "file": "IMAG0007.Benson.MP4.00_00_04_19.Imagen_fija001.jpg",
+  "name": "IMAG0007.Benson.MP4.00_00_04_19.Imagen fija001",
+  "w": 3000,
+  "h": 1688
+ },
+ {
+  "file": "IMAG0034.puma.MP4.00_00_19_09.Imagen_fija001.jpg",
+  "name": "IMAG0034.puma.MP4.00_00_19_09.Imagen fija001",
+  "w": 3000,
+  "h": 1688
+ },
+ {
+  "file": "IMAG0036.puma_hembrita.MP4.00_00_00_00.Imagen_fija001.jpg",
+  "name": "IMAG0036.puma hembrita.MP4.00_00_00_00.Imagen fija001",
+  "w": 3000,
+  "h": 1688
+ },
+ {
+  "file": "IMAG0056.pumasDOS.avi.00_00_00_27.Imagen_fija001.jpg",
+  "name": "IMAG0056.pumasDOS.avi.00_00_00_27.Imagen fija001",
+  "w": 3000,
+  "h": 1688
+ },
+ {
+  "file": "IMAG0061.jaguar.MP4.00_00_34_24.Imagen_fija001.jpg",
+  "name": "IMAG0061.jaguar.MP4.00_00_34_24.Imagen fija001",
+  "w": 3000,
+  "h": 1688
+ },
+ {
+  "file": "IMAG0062.jaguar.MP4.00_00_16_10.Imagen_fija001.jpg",
+  "name": "IMAG0062.jaguar.MP4.00_00_16_10.Imagen fija001",
+  "w": 3000,
+  "h": 1688
  },
  {
   "file": "BMR8830.jpg",
@@ -142,17 +190,5 @@
   "name": "_MRB7144",
   "w": 3000,
   "h": 2000
- },
- {
-  "file": "celote.jpg",
-  "name": "celote",
-  "w": 1919,
-  "h": 1078
- },
- {
-  "file": "jaguar.jpg",
-  "name": "jaguar",
-  "w": 1919,
-  "h": 1079
  }
 ]
