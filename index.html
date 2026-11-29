@@ -20,7 +20,7 @@
   #view { touch-action:none; position:fixed; top:46px; left:0; right:0; bottom:0; overflow:hidden; cursor:grab;
     background-image:radial-gradient(#2a2e31 1px, transparent 1px); background-size:32px 32px; }
   #view.panning { cursor:grabbing; }
-  #world { position:absolute; left:0; top:0; transform-origin:0 0; }
+  #world { --k:1; position:absolute; left:0; top:0; transform-origin:0 0; }
   .ph { position:absolute; background:#000; box-shadow:0 4px 18px rgba(0,0,0,.55); cursor:move;
     user-select:none; -webkit-user-select:none; }
   .ph img { width:100%; height:100%; object-fit:cover; display:block; pointer-events:none; }
@@ -32,6 +32,12 @@
   .ph .rz { position:absolute; right:0; bottom:0; width:16px; height:16px; cursor:nwse-resize;
     background:linear-gradient(135deg,transparent 50%,var(--acc) 50%); opacity:0; }
   .ph:hover .rz, .ph.sel .rz { opacity:.9; }
+  #frame { position:absolute; border:calc(3px / var(--k)) solid rgba(255,255,255,.85); border-radius:6px; pointer-events:none; z-index:0; }
+  #frame .fh { position:absolute; left:0; bottom:100%; padding:calc(4px / var(--k)) calc(12px / var(--k)); background:rgba(255,255,255,.9); color:#16181a;
+    border-radius:calc(6px / var(--k)) calc(6px / var(--k)) 0 0; font:600 calc(15px / var(--k)) system-ui,sans-serif; white-space:nowrap; cursor:move; pointer-events:auto; }
+  #frame .fr { position:absolute; right:calc(-12px / var(--k)); bottom:calc(-12px / var(--k)); width:calc(22px / var(--k)); height:calc(22px / var(--k)); border-radius:50%; background:#fff;
+    cursor:nwse-resize; pointer-events:auto; }
+  #frame.over .fh { background:#e05a4a; color:#fff; }
   #box { position:absolute; display:none; border:1px solid var(--acc); background:rgba(217,164,65,.12); pointer-events:none; z-index:50; }
   #lb { position:fixed; inset:0; z-index:2000; background:rgba(0,0,0,.93); display:none;
     align-items:center; justify-content:center; }
@@ -65,7 +71,7 @@
   <span id="count"></span>
 </div>
 <div id="view"><div id="world"></div><div id="box"></div></div>
-<div id="hint">Arrastra fotos · rueda o dos dedos: zoom · arrastra el fondo: mover vista · Shift: seleccionar varias · doble clic o toque: ver grande (flechas ← →: cambiar de foto) · esquina: cambiar tamaño</div>
+<div id="hint">Arrastra fotos · rueda o dos dedos: zoom · arrastra el fondo: mover vista · Shift: seleccionar varias · doble clic o toque: ver grande (flechas ← →: cambiar de foto) · esquina: cambiar tamaño · recuadro blanco: la selección (muévelo por la pestaña, agrándalo por el círculo)</div>
 <div id="lb"><button id="back">← Volver</button><button class="nav" id="prev" title="Anterior (←)">‹</button><img alt=""><button class="nav" id="next" title="Siguiente (→)">›</button><div class="t"></div></div>
 
 <script>
@@ -75,7 +81,35 @@ const lb = document.getElementById("lb"), lbImg = lb.querySelector("img"), lbT =
 let fotos = [], layout = {}, cam = {x:40, y:40, k:.5}, z = 1, sel = null;
 
 const save = () => localStorage.setItem(KEY, JSON.stringify(layout));
-const applyCam = () => world.style.transform = `translate(${cam.x}px,${cam.y}px) scale(${cam.k})`;
+// recuadro de selección: las fotos con el centro adentro son las que van a la postulación
+const FKEY = KEY + "-frame", MAXSEL = 20;
+let frame = null;
+const saveFrame = () => localStorage.setItem(FKEY, JSON.stringify(frame));
+const inFrame = p => frame && p.x + p.w/2 > frame.x && p.x + p.w/2 < frame.x + frame.w && p.y + p.h/2 > frame.y && p.y + p.h/2 < frame.y + frame.h;
+function defaultFrame(){
+  // el recuadro arranca alrededor del bloque más grande de fotos juntas (las sueltas quedan afuera)
+  const all = Object.values(layout); if (!all.length) return {x:0, y:0, w:800, h:600};
+  const near = (a, b, g = 80) => a.x < b.x + b.w + g && b.x < a.x + a.w + g && a.y < b.y + b.h + g && b.y < a.y + a.h + g;
+  const left = new Set(all.map((_, i) => i)); let ps = [];
+  while (left.size) {
+    const s = left.values().next().value, grp = [s]; left.delete(s);
+    for (let i = 0; i < grp.length; i++) for (const j of [...left]) if (near(all[grp[i]], all[j])) { grp.push(j); left.delete(j); }
+    if (grp.length > ps.length) ps = grp.map(i => all[i]);
+  }
+  const x0 = Math.min(...ps.map(p=>p.x)), y0 = Math.min(...ps.map(p=>p.y));
+  const x1 = Math.max(...ps.map(p=>p.x+p.w)), y1 = Math.max(...ps.map(p=>p.y+p.h));
+  return {x:x0-40, y:y0-40, w:x1-x0+80, h:y1-y0+80};
+}
+function paintFrame(){
+  let el = document.getElementById("frame");
+  if (!el) { el = document.createElement("div"); el.id = "frame"; el.innerHTML = '<div class="fh"></div><div class="fr"></div>'; world.prepend(el); }
+  el.style.left = frame.x+"px"; el.style.top = frame.y+"px"; el.style.width = frame.w+"px"; el.style.height = frame.h+"px";
+  const n = fotos.filter(f => inFrame(layout[f.file])).length;
+  el.querySelector(".fh").textContent = `Selección: ${n} / ${MAXSEL}` + (n > MAXSEL ? ` · sobran ${n - MAXSEL}` : "");
+  el.classList.toggle("over", n > MAXSEL);
+  document.getElementById("count").textContent = `${fotos.length} fotos · ${n} en la selección`;
+}
+const applyCam = () => { world.style.transform = `translate(${cam.x}px,${cam.y}px) scale(${cam.k})`; world.style.setProperty("--k", cam.k); };
 
 function defaultSize(f){ const base = 360; return f.w >= f.h ? {w:base, h:Math.round(base*f.h/f.w)} : {w:Math.round(base*f.w/f.h), h:base}; }
 
@@ -106,12 +140,12 @@ function render(){
     d.innerHTML = `<img src="fotos/${encodeURIComponent(f.file)}" loading="lazy" alt=""><div class="cap">${f.name}</div><div class="rz"></div>`;
     place(d, p); world.appendChild(d);
   });
-  document.getElementById("count").textContent = fotos.length + " fotos"; paintSel();
+  paintFrame(); paintSel();
 }
 function place(d, p){ d.style.cssText += `left:${p.x}px;top:${p.y}px;width:${p.w}px;height:${p.h}px;z-index:${p.z}`; }
 
 function fit(){
-  const ps = Object.values(layout); if (!ps.length) return;
+  const ps = Object.values(layout).concat(frame ? [{x:frame.x, y:frame.y - 40, w:frame.w, h:frame.h + 40}] : []); if (!ps.length) return;
   const x0 = Math.min(...ps.map(p=>p.x)), y0 = Math.min(...ps.map(p=>p.y));
   const x1 = Math.max(...ps.map(p=>p.x+p.w)), y1 = Math.max(...ps.map(p=>p.y+p.h));
   const W = view.clientWidth, H = view.clientHeight, m = 40;
@@ -137,6 +171,10 @@ view.addEventListener("pointerdown", e => {
     drag = null; view.classList.remove("panning"); return;
   }
   if (ptrs.size > 2) return;
+  if (e.target.closest("#frame")) {                    // mover (pestaña) o cambiar tamaño (círculo) del recuadro
+    drag = {mode: e.target.classList.contains("fr") ? "frz" : "fmv", sx:e.clientX, sy:e.clientY, o:{...frame}};
+    return;
+  }
   if (ph) {
     const f = ph.dataset.f, isRz = e.target.classList.contains("rz");
     if (e.shiftKey) {                                   // Shift + clic: suma o quita de la selección
@@ -169,6 +207,8 @@ view.addEventListener("pointermove", e => {
   if (!drag) return;
   const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
   if (drag.mode === "pan") { cam.x = drag.ox + dx; cam.y = drag.oy + dy; applyCam(); return; }
+  if (drag.mode === "fmv") { frame.x = Math.round(drag.o.x + dx/cam.k); frame.y = Math.round(drag.o.y + dy/cam.k); paintFrame(); return; }
+  if (drag.mode === "frz") { frame.w = Math.max(200, Math.round(drag.o.w + dx/cam.k)); frame.h = Math.max(150, Math.round(drag.o.h + dy/cam.k)); paintFrame(); return; }
   if (drag.mode === "box") {
     const x0 = Math.min(drag.sx, e.clientX) - drag.rx, y0 = Math.min(drag.sy, e.clientY) - drag.ry;
     const w = Math.abs(dx), h = Math.abs(dy);
@@ -195,7 +235,8 @@ let lastTap = {f:null, t:0};
 const end = e => {
   if (e) { ptrs.delete(e.pointerId); if (pinch) { if (ptrs.size < 2) pinch = null; drag = null; view.classList.remove("panning"); return; } }
   if (drag && drag.mode === "box") box.style.display = "none";
-  if (drag && (drag.mode === "mv" || drag.mode === "rz")) save();
+  if (drag && (drag.mode === "mv" || drag.mode === "rz")) { save(); paintFrame(); }
+  if (drag && (drag.mode === "fmv" || drag.mode === "frz")) saveFrame();
   // doble clic / doble toque detectado a mano (funciona en PC y en celular)
   if (drag && drag.mode === "mv" && e && e.type === "pointerup" && !e.shiftKey && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 6) {
     const now = Date.now();
@@ -214,10 +255,10 @@ view.addEventListener("wheel", e => {
   cam.x = mx - (mx - cam.x) * nk/cam.k; cam.y = my - (my - cam.y) * nk/cam.k; cam.k = nk; applyCam();
 }, {passive:false});
 
-let lbAt = 0, lbOrder = [], lbIdx = 0;
+let lbAt = 0, lbOrder = [], lbIdx = 0, lbIn = true;
 // orden de lectura del tablero: filas de arriba abajo, y en cada fila de izquierda a derecha
-function readingOrder(){
-  const ps = fotos.map(f => ({f:f.file, ...layout[f.file]})).sort((a,b) => a.y - b.y);
+function readingOrder(dentro){
+  const ps = fotos.map(f => ({f:f.file, ...layout[f.file]})).filter(p => inFrame(p) === dentro).sort((a,b) => a.y - b.y);
   const rows = [];
   ps.forEach(p => {
     const r = rows[rows.length-1];
@@ -228,12 +269,14 @@ function readingOrder(){
 }
 function showLb(){
   const f = lbOrder[lbIdx], name = (fotos.find(x => x.file === f) || {}).name || f;
-  lbImg.src = "fotos/" + encodeURIComponent(f); lbT.textContent = `${name} · ${lbIdx+1} / ${lbOrder.length}`;
+  lbImg.src = "fotos/" + encodeURIComponent(f);
+  lbT.textContent = `${name} · ${lbIdx+1} / ${lbOrder.length}` + (lbIn ? " · selección" : " · fuera de la selección");
 }
 function stepLb(d){ if (!lbOrder.length) return; lbIdx = (lbIdx + d + lbOrder.length) % lbOrder.length; showLb(); }
 function openLb(f){
   lbAt = Date.now();
-  lbOrder = readingOrder(); lbIdx = Math.max(0, lbOrder.indexOf(f)); showLb(); lb.classList.add("on");
+  lbIn = inFrame(layout[f]);   // si se abre una de la selección, se recorre la selección; si no, las de afuera
+  lbOrder = readingOrder(lbIn); lbIdx = Math.max(0, lbOrder.indexOf(f)); showLb(); lb.classList.add("on");
   history.pushState({lb:1}, "");
   if (lb.requestFullscreen) lb.requestFullscreen().catch(() => {});   // pantalla completa real
 }
@@ -289,6 +332,8 @@ document.getElementById("fImp").onchange = async e => {
   const nuevas = fotos.filter(f => !layout[f.file]);
   if (nuevas.length) placeNew(nuevas);
   z = Math.max(1, ...Object.values(layout).map(p => p.z || 1));
+  try { frame = JSON.parse(localStorage.getItem(FKEY)); } catch(e){ frame = null; }
+  if (!frame) { frame = defaultFrame(); saveFrame(); }
   save(); render(); fit();
 })();
 addEventListener("resize", () => {});
